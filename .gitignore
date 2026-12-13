@@ -1,0 +1,9 @@
+build/
+out/
+*.class
+*.jar
+*.aix
+.idea/
+*.iml
+.vscode/
+.DS_Store

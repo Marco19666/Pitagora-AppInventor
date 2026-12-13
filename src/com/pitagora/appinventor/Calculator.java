@@ -21,7 +21,7 @@ final class Calculator {
 
   void calculate(String mode) {
     if ("cateti".equals(mode)) {
-      c = Math.sqrt(a * a + b * b);
+      c = Math.hypot(a, b);
     } else if ("cateto_ipotenusa".equals(mode)) {
       double difference = c * c - a * a;
       if (difference <= 0.0) {
