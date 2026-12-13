@@ -1,5 +1,7 @@
 package com.pitagora.appinventor;
 
+import android.webkit.WebView;
+import android.view.View;
 import com.google.appinventor.components.annotations.DesignerComponent;
 import com.google.appinventor.components.annotations.SimpleEvent;
 import com.google.appinventor.components.annotations.SimpleFunction;
@@ -8,13 +10,14 @@ import com.google.appinventor.components.common.ComponentCategory;
 import com.google.appinventor.components.runtime.AndroidNonvisibleComponent;
 import com.google.appinventor.components.runtime.ComponentContainer;
 import com.google.appinventor.components.runtime.EventDispatcher;
+import com.google.appinventor.components.runtime.WebViewer;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.util.Locale;
 
 @DesignerComponent(
-    version = 1,
-    description = "Estensione non visibile per il teorema di Pitagora. Include HTML/SVG per WebViewer.",
+    version = 2,
+    description = "Estensione non visibile per il teorema di Pitagora. Visualizza automaticamente il triangolo in un WebViewer di App Inventor.",
     category = ComponentCategory.EXTENSION,
     nonVisible = true
 )
@@ -23,12 +26,30 @@ public class Pitagora extends AndroidNonvisibleComponent {
   private final Calculator calculator = new Calculator();
   private boolean configured = false;
   private String mode = "";
+  private WebView webView;
 
   public Pitagora(ComponentContainer container) {
     super(container.$form());
   }
 
-  @SimpleFunction(description = "Imposta i due cateti. Richiamare Calcola per ottenere ipotenusa e area.")
+  @SimpleFunction(description = "Collega il componente WebViewer in cui visualizzare il triangolo e i risultati.")
+  public void ImpostaWebViewer(WebViewer viewer) {
+    if (viewer == null) {
+      webView = null;
+      QuandoErrore("WEBVIEWER_NON_VALIDO", "Il componente WebViewer non è valido.");
+      return;
+    }
+    View view = viewer.getView();
+    if (!(view instanceof WebView)) {
+      webView = null;
+      QuandoErrore("WEBVIEWER_NON_VALIDO", "Il componente indicato non è un WebViewer compatibile.");
+      return;
+    }
+    webView = (WebView) view;
+    aggiornaWebViewer();
+  }
+
+  @SimpleFunction(description = "Imposta i due cateti. Richiamare Calcola per ottenere ipotenusa, area e aggiornare il disegno.")
   public void ImpostaCateti(double a, double b) {
     configured = false;
     mode = "cateti";
@@ -56,7 +77,7 @@ public class Pitagora extends AndroidNonvisibleComponent {
     configured = true;
   }
 
-  @SimpleFunction(description = "Esegue il calcolo e genera QuandoCalcoloCompletato.")
+  @SimpleFunction(description = "Esegue il calcolo e aggiorna automaticamente il WebViewer collegato.")
   public void Calcola() {
     if (!configured) {
       QuandoErrore("DATI_MANCANTI", "Imposta prima le misure con uno dei blocchi disponibili.");
@@ -64,6 +85,7 @@ public class Pitagora extends AndroidNonvisibleComponent {
     }
     try {
       calculator.calculate(mode);
+      aggiornaWebViewer();
       QuandoCalcoloCompletato();
     } catch (IllegalArgumentException ex) {
       QuandoErrore("CALCOLO_NON_VALIDO", ex.getMessage());
@@ -82,18 +104,33 @@ public class Pitagora extends AndroidNonvisibleComponent {
   @SimpleFunction(description = "Restituisce l'area del triangolo rettangolo.")
   public double OttieniArea() { return calculator.getArea(); }
 
-  @SimpleFunction(description = "Azzera misure e risultati.")
+  @SimpleFunction(description = "Azzera misure e risultati e aggiorna il WebViewer.")
   public void Azzera() {
     calculator.reset();
     configured = false;
     mode = "";
+    aggiornaWebViewer();
   }
 
-  @SimpleFunction(description = "Genera HTML con triangolo SVG e risultati. Passare il testo a WebViewer.LoadHtml.")
-  public String GeneraHTML() {
+  private void aggiornaWebViewer() {
+    if (webView == null) {
+      return;
+    }
+    final String html = generaHTML();
+    form.runOnUiThread(new Runnable() {
+      @Override
+      public void run() {
+        if (webView != null) {
+          webView.loadDataWithBaseURL("http://localhost/", html, "text/html", "UTF-8", null);
+        }
+      }
+    });
+  }
+
+  private String generaHTML() {
     if (!calculator.hasResult()) {
-      return "<!doctype html><html><meta name='viewport' content='width=device-width, initial-scale=1'>"
-          + "<body style='font-family:Arial;text-align:center;padding:24px'>"
+      return "<!doctype html><html><head><meta name='viewport' content='width=device-width, initial-scale=1'></head>"
+          + "<body style='font-family:Arial;text-align:center;padding:24px;background:#f4f6fa;color:#172033'>"
           + "<h2>Teorema di Pitagora</h2><p>Imposta le misure e richiama Calcola.</p></body></html>";
     }
 
